@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ title }}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+    background: #0d1117;
+    color: #c9d1d9;
+    min-height: 100vh;
+  }
+  header {
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+    padding: 12px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { font-size: 16px; color: #58a6ff; font-weight: 600; }
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+  }
+  .btn {
+    background: #21262d;
+    color: #c9d1d9;
+    border: 1px solid #30363d;
+    padding: 4px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+  }
+  .btn:hover { background: #30363d; border-color: #8b949e; }
+  .btn:active { background: #484f58; }
+  .btn.refreshing { color: #d29922; cursor: wait; }
+  .btn-sm {
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 16px 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .card {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .card.full-width { grid-column: 1 / -1; }
+  .card.hidden { display: none; }
+  .card-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid #30363d;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .card-header-left { display: flex; align-items: center; gap: 8px; }
+  .card-header h2 { font-size: 13px; font-weight: 600; color: #58a6ff; }
+  .card-header .widget-sync { font-size: 10px; color: #484f58; }
+  .card-header .widget-syncing { font-size: 10px; color: #d29922; }
+  .card-header-right { display: flex; align-items: center; gap: 6px; }
+  .card-header .toggle-btn {
+    background: none;
+    border: none;
+    color: #8b949e;
+    cursor: pointer;
+    font-size: 11px;
+    font-family: inherit;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .card-header .toggle-btn:hover { color: #c9d1d9; background: #21262d; }
+  .card-header .refresh-widget-btn {
+    background: #21262d;
+    border: 1px solid #30363d;
+    color: #c9d1d9;
+    cursor: pointer;
+    font-size: 11px;
+    font-family: inherit;
+    padding: 3px 10px;
+    border-radius: 5px;
+  }
+  .card-header .refresh-widget-btn:hover { background: #30363d; border-color: #8b949e; }
+  .card-header .refresh-widget-btn.spinning { color: #d29922; border-color: #d29922; cursor: wait; }
+  .card-body { padding: 16px; font-size: 13px; line-height: 1.6; }
+  .card-body.collapsed { display: none; }
+
+  /* Widget-specific styles */
+  .stat-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+  .stat { text-align: center; min-width: 80px; }
+  .stat .value { font-size: 22px; font-weight: 700; }
+  .stat .label { font-size: 11px; color: #8b949e; }
+
+  .bar-container { margin: 6px 0; }
+  .bar-label { display: flex; justify-content: space-between; margin-bottom: 2px; font-size: 12px; }
+  .bar-track { background: #21262d; border-radius: 4px; height: 8px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .badge.healthy, .badge.on_track { background: #0d4429; color: #3fb950; }
+  .badge.at_risk { background: #3d2d00; color: #d29922; }
+  .badge.critical, .badge.off_track { background: #3d1418; color: #f85149; }
+
+  .alert { padding: 8px 12px; border-radius: 6px; margin-bottom: 8px; font-size: 12px; }
+  .alert.error { background: #3d1418; border-left: 3px solid #f85149; color: #f85149; }
+  .alert.warning { background: #3d2d00; border-left: 3px solid #d29922; color: #d29922; }
+  .alert.info { background: #0c2d6b; border-left: 3px solid #58a6ff; color: #58a6ff; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; color: #8b949e; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #30363d; }
+  td { padding: 6px 8px; border-bottom: 1px solid #21262d; }
+  tr:hover td { background: #1c2128; }
+
+  .item-list { list-style: none; }
+  .item-list li { padding: 4px 0; border-bottom: 1px solid #21262d; }
+  .item-list li:last-child { border-bottom: none; }
+  .item-title { color: #c9d1d9; }
+  .item-meta { color: #8b949e; font-size: 11px; }
+
+  .section-label { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #8b949e; margin: 12px 0 6px; letter-spacing: 0.5px; }
+  .section-label:first-child { margin-top: 0; }
+
+  .empty { color: #484f58; font-style: italic; padding: 8px 0; }
+  .error-msg { color: #f85149; }
+
+  .stale-tag { background: #3d2d00; color: #d29922; padding: 1px 5px; border-radius: 3px; font-size: 10px; margin-left: 6px; }
+  .llm-fallback-tag { background: #3d2d00; color: #d29922; padding: 1px 5px; border-radius: 3px; font-size: 10px; margin-left: 6px; }
+
+  .kbd {
+    display: inline-block;
+    background: #21262d;
+    border: 1px solid #30363d;
+    border-radius: 3px;
+    padding: 0 5px;
+    font-size: 11px;
+    font-family: inherit;
+    color: #8b949e;
+    margin-right: 2px;
+  }
+  footer {
+    text-align: center;
+    padding: 12px;
+    font-size: 11px;
+    color: #484f58;
+    border-top: 1px solid #21262d;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { display: inline-block; animation: spin 1s linear infinite; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>{{ title }}</h1>
+    <div class="header-controls">
+      <button class="btn" id="refresh-all-btn" onclick="refreshAll()">Refresh All</button>
+    </div>
+  </header>
+
+  <div class="grid" id="widget-grid"></div>
+
+  <footer>
+    <span class="kbd">R</span> Refresh All &nbsp;
+    <span class="kbd">1</span>-<span class="kbd">6</span> Toggle widgets &nbsp;
+    <span class="kbd">W</span> Toggle Work Alignment
+  </footer>
+
+<script>
+const FULL_WIDTH_IDS = new Set(["deviation_analysis", "work_alignment"]);
+const POLL_INTERVAL = 10000;  // poll state every 10s (cheap GET, no data fetch)
+
+// --- Render functions per widget type ---
+
+function renderProjectHealth(d) {
+  if (!d || !d.overall_status) return '<p class="empty">No data yet — click refresh</p>';
+  if (d.error) return `<p class="error-msg">${esc(d.error)}</p>`;
+  const s = d.overall_status || "unknown";
+  const pct = d.progress_percent || 0;
+  return `
+    <span class="badge ${s}">${s}</span>
+    <div class="bar-container" style="margin-top:12px">
+      <div class="bar-label"><span>Progress</span><span>${pct}%</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${pct>50?'#3fb950':pct>25?'#d29922':'#f85149'}"></div></div>
+    </div>
+    <p style="margin-top:8px">${esc(d.summary || "")}</p>
+    <p style="margin-top:4px;color:#8b949e">Velocity: ${d.velocity_current||0}/${d.velocity_target||0}</p>`;
+}
+
+function renderActiveWork(d) {
+  if (!d || (!d.in_progress && !d.blocked && !d.review)) return '<p class="empty">No data yet — click refresh</p>';
+  if (d.error) return `<p class="error-msg">${esc(d.error)}</p>`;
+  let h = "";
+  const ip = d.in_progress || [];
+  if (ip.length) {
+    h += `<div class="section-label" style="color:#39d353">In Progress</div><ul class="item-list">`;
+    ip.forEach(i => { h += `<li><span class="item-title">${esc(i.title)}</span><br><span class="item-meta">@${esc(i.assignee||"Unassigned")}</span></li>`; });
+    h += "</ul>";
+  }
+  const bl = d.blocked || [];
+  if (bl.length) {
+    h += `<div class="section-label" style="color:#f85149">Blocked</div><ul class="item-list">`;
+    bl.forEach(i => { h += `<li><span class="item-title">${esc(i.title)}</span><br><span class="item-meta">${esc(i.blocker||"")}</span></li>`; });
+    h += "</ul>";
+  }
+  const rv = d.review || [];
+  if (rv.length) {
+    h += `<div class="section-label" style="color:#d29922">Review</div><ul class="item-list">`;
+    rv.forEach(i => { h += `<li><span class="item-title">${esc(i.title)}</span></li>`; });
+    h += "</ul>";
+  }
+  return h || '<p class="empty">No active work items</p>';
+}
+
+function renderGithubActivity(d) {
+  if (!d || d.commits_7d === undefined) return '<p class="empty">No data yet — click refresh</p>';
+  if (d.error) return `<p class="error-msg">${esc(d.error)}</p>`;
+  let h = `<div class="stat-row">
+    <div class="stat"><div class="value">${d.commits_7d||0}</div><div class="label">Commits</div></div>
+    <div class="stat"><div class="value">${d.prs_open||0}</div><div class="label">PRs Open</div></div>
+    <div class="stat"><div class="value">${d.prs_merged_7d||0}</div><div class="label">PRs Merged</div></div>
+    <div class="stat"><div class="value">${d.issues_closed_7d||0}</div><div class="label">Issues Closed</div></div>
+  </div>`;
+  const bh = d.branch_health || {};
+  const branches = Object.entries(bh);
+  if (branches.length) {
+    h += `<div class="section-label">Branch Health</div>`;
+    branches.forEach(([b,s]) => { h += `<p>${s==="passing"?"&#x2705;":"&#x274C;"} ${esc(b)}: ${esc(s)}</p>`; });
+  }
+  return h;
+}
+
+function renderStakeholders(d) {
+  if (!d || (!d.team && !d.external)) return '<p class="empty">No data yet — click refresh</p>';
+  if (d.error) return `<p class="error-msg">${esc(d.error)}</p>`;
+  let h = "";
+  const team = d.team || [];
+  if (team.length) {
+    h += `<div class="section-label">Team</div>`;
+    team.forEach(m => {
+      const load = m.load_percent || 0;
+      const color = load > 80 ? "#f85149" : load > 60 ? "#d29922" : "#3fb950";
+      h += `<div class="bar-container">
+        <div class="bar-label"><span>${esc(m.name)}</span><span>${load}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${load}%;background:${color}"></div></div>
+      </div>`;
+    });
+  }
+  const ext = d.external || [];
+  if (ext.length) {
+    h += `<div class="section-label">External</div><ul class="item-list">`;
+    ext.forEach(e => { h += `<li>${esc(e.name)} <span class="item-meta">Last: ${esc(e.last_contact||"?")}</span></li>`; });
+    h += "</ul>";
+  }
+  return h || '<p class="empty">No stakeholder data</p>';
+}
+
+function renderWorkAlignment(d) {
+  if (!d || (!d.mappings && !d.error)) return '<p class="empty">No data yet — click refresh</p>';
+  if (d.error) return `<p class="error-msg">${esc(d.error)}</p>`;
+  const mappings = d.mappings || [];
+  const alerts = d.alerts || [];
+  let h = "";
+
+  const critAlerts = alerts.filter(a => a.severity === "error" || a.severity === "warning").slice(0, 4);
+  if (critAlerts.length) {
+    critAlerts.forEach(a => { h += `<div class="alert ${a.severity}">${esc(a.message)}</div>`; });
+  }
+
+  const active = mappings.filter(m => m.confidence_level === "high" && m.progress === "in_progress").slice(0, 8);
+  if (active.length) {
+    h += `<div class="section-label">Active Work</div>
+    <table><tr><th>Issue</th><th>Title</th><th>Assignee</th><th>Commits</th><th>Confidence</th></tr>`;
+    active.forEach(m => {
+      const stale = m.is_stale ? '<span class="stale-tag">STALE</span>' : "";
+      h += `<tr>
+        <td>${esc(m.issue_id)}${stale}</td>
+        <td>${esc((m.issue_title||"").substring(0,50))}</td>
+        <td>${esc(m.assignee||"Unassigned")}</td>
+        <td>${m.commit_count||0}</td>
+        <td><span class="badge healthy">${m.confidence_level}</span></td>
+      </tr>`;
+    });
+    h += "</table>";
+  }
+
+  const medium = mappings.filter(m => m.confidence_level === "medium" && m.progress === "in_progress").slice(0, 5);
+  if (medium.length) {
+    h += `<div class="section-label">Likely Related (Medium Confidence)</div><ul class="item-list">`;
+    medium.forEach(m => {
+      const stale = m.is_stale ? '<span class="stale-tag">STALE</span>' : "";
+      h += `<li><span class="item-title">${esc(m.issue_id)}: ${esc((m.issue_title||"").substring(0,50))}</span>${stale} <span class="item-meta">${m.commit_count||0} commits</span></li>`;
+    });
+    h += "</ul>";
+  }
+
+  const completed = mappings.filter(m => m.progress === "complete").slice(0, 5);
+  if (completed.length) {
+    h += `<div class="section-label" style="color:#3fb950">Recently Completed</div><ul class="item-list">`;
+    completed.forEach(m => { h += `<li style="color:#3fb950">${esc(m.issue_id)}: ${esc((m.issue_title||"").substring(0,55))}</li>`; });
+    h += "</ul>";
+  }
+
+  return h || '<p class="empty">No work alignment data</p>';
+}
+
+function renderDeviationAnalysis(d) {
+  if (!d || (!d.status && !d.error)) return '<p class="empty">No data yet — click refresh</p>';
+  if (d.error) return `<p class="error-msg">${esc(d.error)}</p>`;
+  const s = d.status || "unknown";
+  let h = `<span class="badge ${s}">${s.replace("_"," ")}</span>`;
+
+  // Sprint timeline bar
+  const sp = d.sprint_progress || {};
+  if (sp.elapsed_pct !== undefined) {
+    const pct = Math.min(sp.elapsed_pct, 100);
+    const remaining = sp.remaining_days !== undefined ? sp.remaining_days : "?";
+    const name = sp.sprint_name || "Sprint";
+    h += `<div style="margin-top:12px;margin-bottom:8px">
+      <div class="bar-label"><span>${esc(name)}</span><span>${remaining} days remaining</span></div>
+      <div class="bar-track" style="position:relative">
+        <div class="bar-fill" style="width:${pct}%;background:#58a6ff"></div>
+      </div>
+      <div style="font-size:10px;color:#8b949e;margin-top:2px">${pct}% elapsed</div>
+    </div>`;
+  }
+
+  if (d.summary) h += `<p style="margin-top:8px;color:#8b949e">${esc(d.summary)}</p>`;
+
+  const devs = d.deviations || [];
+  if (devs.length) {
+    h += `<div class="section-label">Deviations</div>`;
+    h += `<table><tr><th>Area</th><th>Expected</th><th>Actual</th><th>Impact</th></tr>`;
+    devs.forEach(dv => {
+      h += `<tr><td>${esc(dv.area||"")}</td><td>${esc(dv.expected||"")}</td><td>${esc(dv.actual||"")}</td><td>${esc(dv.impact||"")}</td></tr>`;
+    });
+    h += "</table>";
+  }
+
+  const causes = d.root_causes || [];
+  if (causes.length) {
+    h += `<div class="section-label" style="color:#d29922">Root Causes</div><ul class="item-list">`;
+    causes.forEach(c => { h += `<li style="color:#d29922">${esc(c)}</li>`; });
+    h += "</ul>";
+  }
+
+  const recs = d.recommendations || [];
+  if (recs.length) {
+    h += `<div class="section-label" style="color:#3fb950">Recommendations</div><ol style="padding-left:18px">`;
+    recs.forEach(r => { h += `<li>${esc(r)}</li>`; });
+    h += "</ol>";
+  }
+  return h;
+}
+
+function renderDecisionsRisks(d) {
+  if (!d || (!d.pending_decisions && !d.active_risks)) return '<p class="empty">No data yet — click refresh</p>';
+  if (d.error) return `<p class="error-msg">${esc(d.error)}</p>`;
+  let h = "";
+  const decs = d.pending_decisions || [];
+  if (decs.length) {
+    h += `<div class="section-label">Pending Decisions</div><ul class="item-list">`;
+    decs.forEach(dc => {
+      const blocking = dc.blocking_count > 0 ? ` <span class="item-meta" style="color:#f85149">Blocking ${dc.blocking_count} items</span>` : "";
+      h += `<li><span class="item-title">${esc(dc.title)}</span>${blocking}</li>`;
+    });
+    h += "</ul>";
+  }
+  const risks = d.active_risks || [];
+  if (risks.length) {
+    h += `<div class="section-label">Active Risks</div><ul class="item-list">`;
+    risks.forEach(r => {
+      const color = {high:"#f85149",medium:"#d29922",low:"#3fb950"}[r.severity] || "#8b949e";
+      h += `<li style="color:${color}">${esc(r.title)}</li>`;
+    });
+    h += "</ul>";
+  }
+  return h || '<p class="empty">No decisions or risks</p>';
+}
+
+const RENDERERS = {
+  project_health: renderProjectHealth,
+  active_work: renderActiveWork,
+  github_activity: renderGithubActivity,
+  stakeholders: renderStakeholders,
+  work_alignment: renderWorkAlignment,
+  deviation_analysis: renderDeviationAnalysis,
+  decisions_risks: renderDecisionsRisks,
+};
+
+function esc(s) {
+  if (s === null || s === undefined) return "";
+  const el = document.createElement("span");
+  el.textContent = String(s);
+  return el.innerHTML;
+}
+
+// --- State & rendering ---
+
+function buildGrid(widgets) {
+  const grid = document.getElementById("widget-grid");
+  grid.innerHTML = "";
+
+  widgets.forEach(w => {
+    const card = document.createElement("div");
+    card.className = "card" + (FULL_WIDTH_IDS.has(w.id) ? " full-width" : "") + (!w.enabled ? " hidden" : "");
+    card.id = "card-" + w.id;
+
+    const syncInfo = w.syncing
+      ? '<span class="widget-syncing"><span class="spinner">&#x21bb;</span> syncing</span>'
+      : (w.last_sync ? `<span class="widget-sync">${esc(w.last_sync)}</span>` : '<span class="widget-sync">not loaded</span>');
+
+    const errorTag = w.error ? `<span class="llm-fallback-tag" title="${esc(w.error)}">fallback</span>` : "";
+
+    const header = document.createElement("div");
+    header.className = "card-header";
+    header.innerHTML = `
+      <div class="card-header-left">
+        <h2>${esc(w.name)}</h2>
+        ${syncInfo}${errorTag}
+      </div>
+      <div class="card-header-right">
+        <button class="refresh-widget-btn" id="rbtn-${w.id}" onclick="refreshWidget('${w.id}')" title="Refresh this widget">&#x21bb; refresh</button>
+        <button class="toggle-btn" onclick="toggleWidget('${w.id}')">${w.enabled ? "hide" : "show"}</button>
+      </div>`;
+
+    const body = document.createElement("div");
+    body.className = "card-body";
+    body.id = "body-" + w.id;
+
+    const renderer = RENDERERS[w.id];
+    body.innerHTML = renderer ? renderer(w.data || {}) : '<p class="empty">No renderer for this widget</p>';
+
+    card.appendChild(header);
+    card.appendChild(body);
+    grid.appendChild(card);
+  });
+}
+
+function updateWidgets(data) {
+  const widgets = data.widgets || [];
+  const grid = document.getElementById("widget-grid");
+  if (!grid.children.length || grid.children.length !== widgets.length) {
+    buildGrid(widgets);
+    return;
+  }
+
+  // Update in place
+  widgets.forEach(w => {
+    const card = document.getElementById("card-" + w.id);
+    if (!card) return;
+    card.className = "card" + (FULL_WIDTH_IDS.has(w.id) ? " full-width" : "") + (!w.enabled ? " hidden" : "");
+
+    // Update header sync info
+    const left = card.querySelector(".card-header-left");
+    if (left) {
+      const syncInfo = w.syncing
+        ? '<span class="widget-syncing"><span class="spinner">&#x21bb;</span> syncing</span>'
+        : (w.last_sync ? `<span class="widget-sync">${esc(w.last_sync)}</span>` : '<span class="widget-sync">not loaded</span>');
+      const errorTag = w.error ? `<span class="llm-fallback-tag" title="${esc(w.error)}">fallback</span>` : "";
+      left.innerHTML = `<h2>${esc(w.name)}</h2>${syncInfo}${errorTag}`;
+    }
+
+    // Update refresh button state
+    const rbtn = document.getElementById("rbtn-" + w.id);
+    if (rbtn) {
+      rbtn.classList.toggle("spinning", !!w.syncing);
+      rbtn.disabled = !!w.syncing;
+    }
+
+    // Update body content
+    const body = document.getElementById("body-" + w.id);
+    const renderer = RENDERERS[w.id];
+    if (body && renderer && !w.syncing) {
+      body.innerHTML = renderer(w.data || {});
+    }
+  });
+}
+
+async function pollWidgets() {
+  try {
+    const resp = await fetch("/api/widgets");
+    const data = await resp.json();
+    updateWidgets(data);
+  } catch (e) {
+    console.error("Poll failed:", e);
+  }
+}
+
+async function refreshWidget(widgetId) {
+  const rbtn = document.getElementById("rbtn-" + widgetId);
+  if (rbtn) { rbtn.classList.add("spinning"); rbtn.disabled = true; }
+
+  try {
+    const resp = await fetch("/api/refresh/" + widgetId, { method: "POST" });
+    const wData = await resp.json();
+    // Update just this widget in the grid
+    const body = document.getElementById("body-" + widgetId);
+    const renderer = RENDERERS[widgetId];
+    if (body && renderer) body.innerHTML = renderer(wData.data || {});
+
+    // Update header
+    const card = document.getElementById("card-" + widgetId);
+    if (card) {
+      const left = card.querySelector(".card-header-left");
+      if (left) {
+        const syncInfo = wData.last_sync ? `<span class="widget-sync">${esc(wData.last_sync)}</span>` : "";
+        const errorTag = wData.error ? `<span class="llm-fallback-tag" title="${esc(wData.error)}">fallback</span>` : "";
+        left.innerHTML = `<h2>${esc(wData.name)}</h2>${syncInfo}${errorTag}`;
+      }
+    }
+  } catch (e) {
+    console.error("Widget refresh failed:", e);
+  } finally {
+    if (rbtn) { rbtn.classList.remove("spinning"); rbtn.disabled = false; }
+  }
+}
+
+async function refreshAll() {
+  const btn = document.getElementById("refresh-all-btn");
+  btn.textContent = "Refreshing...";
+  btn.classList.add("refreshing");
+  btn.disabled = true;
+
+  try {
+    const resp = await fetch("/api/refresh", { method: "POST" });
+    const data = await resp.json();
+    updateWidgets(data);
+  } catch (e) {
+    console.error("Refresh all failed:", e);
+  } finally {
+    btn.textContent = "Refresh All";
+    btn.classList.remove("refreshing");
+    btn.disabled = false;
+  }
+}
+
+async function toggleWidget(widgetId) {
+  try {
+    await fetch("/api/toggle/" + widgetId, { method: "POST" });
+    await pollWidgets();
+  } catch (e) {
+    console.error("Toggle failed:", e);
+  }
+}
+
+// Keyboard shortcuts
+document.addEventListener("keydown", function(e) {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  const keyMap = { "1": "project_health", "2": "active_work", "3": "deviation_analysis",
+                   "4": "stakeholders", "5": "github_activity", "6": "decisions_risks", "w": "work_alignment" };
+  if (e.key === "r" || e.key === "R") { refreshAll(); return; }
+  const wid = keyMap[e.key];
+  if (wid) toggleWidget(wid);
+});
+
+// Initial load + light polling to pick up background refresh results
+pollWidgets();
+setInterval(pollWidgets, POLL_INTERVAL);
+</script>
+</body>
+</html>

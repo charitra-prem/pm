@@ -1,0 +1,114 @@
+api:
+  github:
+    repos:
+    - premAI-io/premapp
+    - premAI-io/chronograph
+    - premAI-io/prem-agents
+    - premAI-io/premapp-connectors
+    token: ''
+  linear:
+    api_key: ''
+    team_id: ''
+  llm:
+    endpoint: https://sgl-b24c14f6a157.prem.io/v1/chat/completions
+    max_tokens: 4096
+    model: zai-org/GLM-4.7
+dashboard:
+  auto_refresh: true
+  refresh_interval: 300
+  title: Prem App Dashboard
+sprint:
+  name: Sprint 1
+  start_date: '2026-02-06'
+  end_date: '2026-02-20'
+widgets:
+- data_sources:
+  - local_files
+  enabled: false
+  id: project_health
+  name: Project Health
+  position:
+  - 0
+  - 0
+  refresh_interval: 300
+  size:
+  - 40
+  - 10
+- data_sources:
+  - linear
+  - local_files
+  enabled: false
+  id: active_work
+  name: Active Work
+  position:
+  - 40
+  - 0
+  refresh_interval: 60
+  size:
+  - 40
+  - 10
+- agent_synthesis: true
+  data_sources:
+  - linear
+  - local_files
+  enabled: true
+  id: deviation_analysis
+  name: Deviation Analysis
+  position:
+  - 0
+  - 10
+  refresh_interval: 300
+  size:
+  - 80
+  - 12
+- data_sources:
+  - github
+  - linear
+  enabled: true
+  id: stakeholders
+  name: Stakeholders
+  position:
+  - 0
+  - 22
+  refresh_interval: 300
+  size:
+  - 40
+  - 8
+- data_sources:
+  - github
+  enabled: true
+  id: github_activity
+  name: GitHub Activity
+  position:
+  - 40
+  - 22
+  refresh_interval: 120
+  size:
+  - 40
+  - 8
+- agent_synthesis: true
+  data_sources:
+  - local_files
+  enabled: false
+  id: decisions_risks
+  name: Decisions & Risks
+  position:
+  - 0
+  - 30
+  refresh_interval: 600
+  size:
+  - 80
+  - 8
+- data_sources:
+  - linear
+  - github
+  enabled: true
+  id: work_alignment
+  name: Work Alignment
+  position:
+  - 0
+  - 38
+  refresh_interval: 300
+  size:
+  - 80
+  - 12
